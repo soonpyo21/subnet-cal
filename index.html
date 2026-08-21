@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>서브넷 계산기</title>
+<style>
+  :root{
+    --navy-900:#0a1428;
+    --navy-800:#0f1e3d;
+    --navy-700:#16294f;
+    --line:rgba(120,160,220,.22);
+    --text:#e8eefb;
+    --muted:#8fa5c9;
+    --accent:#4da3ff;
+    --accent-soft:rgba(77,163,255,.14);
+    --good:#3ddc97;
+    --bad:#ff6b6b;
+    --mono:'Consolas','SFMono-Regular','Menlo','Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1100px 600px at 12% -10%, #1b3563 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #14294d 0%, transparent 55%),
+      var(--navy-900);
+    color:var(--text);
+    font-family:'Segoe UI','Malgun Gothic',system-ui,-apple-system,sans-serif;
+    padding:32px 20px 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto}
+
+  header{margin-bottom:26px}
+  h1{
+    font-size:clamp(26px,4vw,38px);
+    font-weight:700;letter-spacing:-.5px;
+    display:flex;align-items:center;gap:12px;
+  }
+  h1 .dot{
+    width:12px;height:12px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 5px var(--accent-soft);
+  }
+  header p{color:var(--muted);margin-top:8px;font-size:15px}
+
+  .card{
+    background:linear-gradient(180deg,rgba(31,58,104,.55),rgba(15,30,61,.75));
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:24px;
+    box-shadow:0 18px 50px rgba(0,0,0,.35);
+  }
+  .card + .card{margin-top:22px}
+
+  .inputs{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .field{flex:1 1 260px;min-width:0}
+  .field.small{flex:0 0 150px}
+  label{
+    display:block;font-size:12px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted);
+    margin-bottom:8px;font-weight:600;
+  }
+  input{
+    width:100%;
+    background:rgba(5,14,30,.72);
+    border:1.5px solid var(--line);
+    border-radius:12px;
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:26px;
+    font-weight:600;
+    padding:14px 16px;
+    letter-spacing:.5px;
+    outline:none;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  input::placeholder{color:#54688c;font-weight:500}
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+  input.err{border-color:var(--bad);box-shadow:0 0 0 4px rgba(255,107,107,.13)}
+
+  .presets{margin-top:20px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  button{
+    font-family:inherit;cursor:pointer;border:none;
+    transition:transform .1s,background .15s,border-color .15s,color .15s;
+  }
+  button:active{transform:translateY(1px)}
+  .chip{
+    background:rgba(43,77,133,.35);
+    border:1.5px solid var(--line);
+    color:var(--text);
+    border-radius:999px;
+    padding:9px 18px;
+    font-family:var(--mono);
+    font-size:17px;
+    font-weight:700;
+  }
+  .chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#06152c}
+
+  .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+  .btn{border-radius:12px;padding:13px 24px;font-size:15px;font-weight:700}
+  .btn-primary{background:var(--accent);color:#06152c}
+  .btn-primary:hover{background:#68b3ff}
+  .btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+  .msg{margin-top:14px;font-size:14px;min-height:20px;color:var(--bad);font-weight:600}
+  .msg.ok{color:var(--good)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .stat{
+    background:rgba(6,17,36,.6);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+  }
+  .stat .k{
+    font-size:12px;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--muted);font-weight:700;margin-bottom:10px;
+  }
+  .stat .v{
+    font-family:var(--mono);
+    font-size:clamp(24px,3.4vw,34px);
+    font-weight:700;
+    letter-spacing:-.5px;
+    word-break:break-all;
+    line-height:1.15;
+  }
+  .stat .v.sm{font-size:clamp(18px,2.2vw,23px)}
+  .stat.wide{grid-column:1/-1}
+  .stat .sub{margin-top:8px;font-size:13px;color:var(--muted);font-family:var(--mono)}
+  .hl{color:var(--accent)}
+  .arrow{color:var(--muted);padding:0 6px}
+
+  .binrow{
+    margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);
+    display:flex;flex-wrap:wrap;gap:22px;
+  }
+  .binrow div{font-size:13px;color:var(--muted)}
+  .binrow b{display:block;color:var(--text);font-family:var(--mono);font-size:16px;margin-top:4px;letter-spacing:1px}
+
+  .empty{color:var(--muted);text-align:center;padding:30px 0;font-size:15px}
+  footer{margin-top:26px;text-align:center;color:#5f739a;font-size:13px}
+  @media (max-width:520px){
+    body{padding:20px 14px 48px}
+    .card{padding:18px}
+    input{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1><span class="dot"></span>서브넷 계산기</h1>
+    <p>IPv4 주소와 프리픽스를 입력하면 네트워크 정보를 즉시 계산합니다. 외부 통신 없이 이 파일 하나로 동작합니다.</p>
+  </header>
+
+  <div class="card">
+    <div class="inputs">
+      <div class="field">
+        <label for="ip">IP 주소</label>
+        <input id="ip" type="text" value="192.168.10.130" placeholder="192.168.0.1" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field small">
+        <label for="pfx">프리픽스</label>
+        <input id="pfx" type="text" value="26" placeholder="24" spellcheck="false" autocomplete="off" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="presets">
+      <label>자주 쓰는 프리픽스</label>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="calc">계산하기</button>
+      <button class="btn btn-ghost" id="copy">결과 복사</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="out">
+    <div class="empty">IP 주소와 프리픽스를 입력하고 계산하세요.</div>
+  </div>
+
+  <footer>CIDR /0 ~ /32 지원 · /31 은 RFC 3021 점대점 링크로 표시</footer>
+</div>
+
+<script>
+(function(){
+  var PRESETS=[24,25,26,27,28,30];
+  var $=function(id){return document.getElementById(id);};
+  var ipEl=$('ip'), pfxEl=$('pfx'), msgEl=$('msg'), outEl=$('out');
+  var lastText='';
+
+  /* ---------- helpers ---------- */
+  function parseIp(s){
+    s=(s||'').trim();
+    var p=s.split('.');
+    if(p.length!==4) return null;
+    var n=0;
+    for(var i=0;i<4;i++){
+      if(!/^\d{1,3}$/.test(p[i])) return null;
+      var v=parseInt(p[i],10);
+      if(v>255) return null;
+      n=n*256+v;
+    }
+    return n>>>0;
+  }
+  function toIp(n){
+    n=n>>>0;
+    return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
+  }
+  function maskOf(p){ return p===0 ? 0 : (0xFFFFFFFF << (32-p)) >>> 0; }
+  function toBin(n){
+    n=n>>>0;
+    var o=[];
+    for(var i=3;i>=0;i--) o.push(('00000000'+(((n>>>(i*8))&255)).toString(2)).slice(-8));
+    return o.join('.');
+  }
+  function comma(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+  function ipClass(n){
+    var f=(n>>>24)&255;
+    if(f<128) return 'A';
+    if(f<192) return 'B';
+    if(f<224) return 'C';
+    if(f<240) return 'D (멀티캐스트)';
+    return 'E (예약)';
+  }
+  function scopeLabel(n){
+    var f=(n>>>24)&255, s=(n>>>16)&255;
+    if(f===127) return '루프백';
+    if(f===10) return '사설 (10/8)';
+    if(f===172 && s>=16 && s<=31) return '사설 (172.16/12)';
+    if(f===192 && s===168) return '사설 (192.168/16)';
+    if(f===169 && s===254) return '링크로컬';
+    if(f===100 && s>=64 && s<=127) return 'CGNAT (100.64/10)';
+    if(f>=224 && f<240) return '멀티캐스트';
+    if(f>=240) return '예약';
+    return '공인';
+  }
+
+  /* ---------- core ---------- */
+  function compute(ipStr,pfxStr){
+    var ipn=parseIp(ipStr);
+    if(ipn===null) return {error:'IP 주소 형식이 올바르지 않습니다. 예: 192.168.0.1', bad:'ip'};
+    var raw=(pfxStr||'').trim().replace(/^\//,'');
+    if(!/^\d{1,2}$/.test(raw)) return {error:'프리픽스는 0 ~ 32 사이의 숫자여야 합니다.', bad:'pfx'};
+    var p=parseInt(raw,10);
+    if(p<0||p>32) return {error:'프리픽스는 0 ~ 32 사이여야 합니다.', bad:'pfx'};
+
+    var mask=maskOf(p);
+    var net=(ipn & mask)>>>0;
+    var bcast=(net | ((~mask)>>>0))>>>0;
+    var total=Math.pow(2,32-p);
+
+    var usable, first, last, note='';
+    if(p===32){
+      usable=1; first=net; last=net;
+      note='단일 호스트 (/32)';
+    }else if(p===31){
+      usable=2; first=net; last=bcast;
+      note='점대점 링크 (RFC 3021) — 네트워크·브로드캐스트 구분 없음';
+    }else{
+      usable=total-2; first=(net+1)>>>0; last=(bcast-1)>>>0;
+    }
+
+    return {
+      ip:toIp(ipn), prefix:p,
+      mask:toIp(mask), maskBin:toBin(mask),
+      wildcard:toIp((~mask)>>>0),
+      network:toIp(net), broadcast:toIp(bcast),
+      first:toIp(first), last:toIp(last),
+      total:total, usable:usable,
+      cls:ipClass(ipn), scope:scopeLabel(ipn),
+      ipBin:toBin(ipn), netBin:toBin(net),
+      note:note, isP2P:(p===31), isHost:(p===32)
+    };
+  }
+
+  /* ---------- render ---------- */
+  function stat(k,v,sub,cls,wide){
+    return '<div class="stat'+(wide?' wide':'')+'">'
+      + '<div class="k">'+k+'</div>'
+      + '<div class="v'+(cls?' '+cls:'')+'">'+v+'</div>'
+      + (sub?'<div class="sub">'+sub+'</div>':'')
+      + '</div>';
+  }
+
+  function render(r){
+    var hostBlock = r.isHost
+      ? stat('사용 가능 호스트','1',r.note)
+      : stat('사용 가능 호스트', comma(r.usable),
+             '전체 주소 '+comma(r.total)+' 개'+(r.isP2P?'':' (네트워크·브로드캐스트 제외)'));
+
+    var rangeVal = (r.usable>0)
+      ? '<span class="hl">'+r.first+'</span><span class="arrow">→</span><span class="hl">'+r.last+'</span>'
+      : '없음';
+
+    outEl.innerHTML = '<div class="grid">'
+      + stat('네트워크 주소', r.network, r.network+'/'+r.prefix)
+      + stat('브로드캐스트 주소', (r.isP2P||r.isHost) ? '—' : r.broadcast, (r.isP2P||r.isHost) ? r.note : null)
+      + hostBlock
+      + stat('서브넷 마스크', r.mask, '와일드카드 '+r.wildcard)
+      + stat('호스트 범위', rangeVal, null, 'sm', true)
+      + '</div>'
+      + '<div class="binrow">'
+      + '<div>CIDR 표기<b>'+r.ip+'/'+r.prefix+'</b></div>'
+      + '<div>클래스<b>'+r.cls+'</b></div>'
+      + '<div>주소 유형<b>'+r.scope+'</b></div>'
+      + '<div>마스크 2진수<b>'+r.maskBin+'</b></div>'
+      + '<div>네트워크 2진수<b>'+r.netBin+'</b></div>'
+      + '</div>';
+
+    lastText =
+      '입력 IP          : '+r.ip+'/'+r.prefix+'\n'+
+      '네트워크 주소    : '+r.network+'/'+r.prefix+'\n'+
+      '브로드캐스트     : '+((r.isP2P||r.isHost)?'해당 없음':r.broadcast)+'\n'+
+      '서브넷 마스크    : '+r.mask+'\n'+
+      '와일드카드       : '+r.wildcard+'\n'+
+      '사용 가능 호스트 : '+comma(r.usable)+' (전체 '+comma(r.total)+')\n'+
+      '호스트 범위      : '+(r.usable>0 ? r.first+' ~ '+r.last : '없음')+'\n'+
+      '클래스 / 유형    : '+r.cls+' / '+r.scope+
+      (r.note ? '\n비고             : '+r.note : '');
+  }
+
+  function say(t,ok){
+    msgEl.textContent=t||'';
+    msgEl.className='msg'+(ok?' ok':'');
+  }
+
+  function run(quiet){
+    ipEl.classList.remove('err'); pfxEl.classList.remove('err');
+    var r=compute(ipEl.value,pfxEl.value);
+    if(r.error){
+      (r.bad==='ip'?ipEl:pfxEl).classList.add('err');
+      say(r.error,false);
+      outEl.innerHTML='<div class="empty">입력을 확인해 주세요.</div>';
+      lastText='';
+      return false;
+    }
+    if(!quiet) say('');
+    render(r);
+    markChips(r.prefix);
+    return true;
+  }
+
+  /* ---------- 프리픽스 빠른 선택 ---------- */
+  var chipEls=[];
+  PRESETS.forEach(function(p){
+    var b=document.createElement('button');
+    b.className='chip'; b.type='button';
+    b.textContent='/'+p; b.setAttribute('data-p',p);
+    b.addEventListener('click',function(){ pfxEl.value=p; run(); });
+    $('chips').appendChild(b);
+    chipEls.push(b);
+  });
+  function markChips(p){
+    chipEls.forEach(function(b){
+      b.classList.toggle('on', parseInt(b.getAttribute('data-p'),10)===p);
+    });
+  }
+
+  /* ---------- 결과 복사 ---------- */
+  function legacyCopy(){
+    try{
+      var ta=document.createElement('textarea');
+      ta.value=lastText;
+      ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok=document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+  function copyOut(){
+    if(!lastText){ say('복사할 결과가 없습니다. 먼저 계산해 주세요.',false); return; }
+    var done=function(){ say('결과를 클립보드에 복사했습니다.',true); };
+    var fail=function(){ say('복사에 실패했습니다. 결과를 직접 선택해 복사해 주세요.',false); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(lastText).then(done,function(){ legacyCopy()?done():fail(); });
+    }else{
+      legacyCopy()?done():fail();
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  $('calc').addEventListener('click',function(){ run(); });
+  $('copy').addEventListener('click',copyOut);
+
+  [ipEl,pfxEl].forEach(function(el){
+    el.addEventListener('input',function(){ run(true); });
+    el.addEventListener('keydown',function(e){ if(e.key==='Enter') run(); });
+  });
+
+  /* "192.168.1.1/24" 처럼 붙여넣으면 자동 분리 */
+  ipEl.addEventListener('input',function(){
+    var v=ipEl.value;
+    if(v.indexOf('/')>-1){
+      var parts=v.split('/');
+      ipEl.value=parts[0].trim();
+      if(parts[1]!==undefined && parts[1].trim()!=='') pfxEl.value=parts[1].trim();
+      run(true);
+    }
+  });
+
+  run(true);
+})();
+</script>
+</body>
+</html>
